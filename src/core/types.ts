@@ -30,6 +30,7 @@ export interface TrustScoreResult {
     domainTrust: BucketResult;
     contentQuality: BucketResult;
     reviewAuthenticity: BucketResult;
+    schemaAuthenticity: BucketResult;
     structuralTrust: BucketResult;
   };
   aiRefinement?: AIRefinement;
