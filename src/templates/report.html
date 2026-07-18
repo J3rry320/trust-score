@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>TrustScore Site Audit - {{targetUrl}}</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <style>
+    :root {
+      --bg-main: #f8fafc;
+      --card-bg: #ffffff;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --border-color: #e2e8f0;
+      --primary: #2563eb;
+      --pass-color: #059669;
+      --warn-color: #d97706;
+      --fail-color: #dc2626;
+    }
+
+    * { box-sizing: border-box; }
+
+    body { 
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; 
+      background-color: var(--bg-main); 
+      color: var(--text-main); 
+      margin: 0; 
+      padding: 0; 
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Sticky Top Control Bar (Screen only) */
+    .top-navbar {
+      position: sticky;
+      top: 0;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-color);
+      padding: 0.85rem 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 100;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+    }
+
+    .brand-title {
+      font-weight: 800;
+      font-size: 1.25rem;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .nav-actions {
+      display: flex;
+      gap: 0.75rem;
+      align-items: center;
+    }
+
+    .btn {
+      padding: 0.65rem 1.25rem;
+      border-radius: 0.5rem;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      text-decoration: none;
+      border: 1px solid transparent;
+    }
+
+    .btn-secondary {
+      background: #ffffff;
+      color: #334155;
+      border-color: #cbd5e1;
+    }
+    .btn-secondary:hover {
+      background: #f1f5f9;
+      color: #0f172a;
+    }
+
+    .btn-primary {
+      background: #2563eb;
+      color: #ffffff;
+    }
+    .btn-primary:hover {
+      background: #1d4ed8;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+    }
+
+    /* Main Expansive Container */
+    .report-wrapper {
+      max-width: 1240px;
+      margin: 1.5rem auto;
+      padding: 0 1.5rem;
+    }
+
+    .report-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 1rem;
+      box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.03);
+      padding: 2rem 2.5rem;
+      margin-bottom: 2rem;
+    }
+
+    /* Executive Header */
+    .audit-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      border-bottom: 1px solid var(--border-color);
+      padding-bottom: 1.5rem;
+      margin-bottom: 2rem;
+      flex-wrap: wrap;
+      gap: 1.5rem;
+    }
+
+    .target-info h1 {
+      margin: 0 0 0.4rem 0;
+      font-size: 1.85rem;
+      font-weight: 800;
+      color: #0f172a;
+      letter-spacing: -0.02em;
+    }
+
+    .target-url-link {
+      font-family: monospace;
+      color: var(--primary);
+      font-size: 1.1rem;
+      word-break: break-all;
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .audit-timestamp {
+      color: var(--text-muted);
+      font-size: 0.875rem;
+      margin-top: 0.4rem;
+    }
+
+    .risk-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.4rem 1rem;
+      border-radius: 9999px;
+      font-weight: 700;
+      font-size: 0.85rem;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      background: {{riskBgColor}};
+      color: {{riskColor}};
+      border: 1px solid {{riskBorderColor}};
+    }
+
+    /* Hero Grid */
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 220px 1fr;
+      gap: 2rem;
+      align-items: center;
+      background: #f8fafc;
+      border: 1px solid var(--border-color);
+      border-radius: 0.875rem;
+      padding: 1.75rem;
+      margin-bottom: 2.5rem;
+    }
+
+    @media (max-width: 768px) {
+      .hero-grid { grid-template-columns: 1fr; text-align: center; }
+    }
+
+    .gauge-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .gauge-svg {
+      transform: rotate(-90deg);
+      width: 140px;
+      height: 140px;
+    }
+
+    .gauge-bg {
+      fill: none;
+      stroke: #e2e8f0;
+      stroke-width: 9;
+    }
+
+    .gauge-fill {
+      fill: none;
+      stroke: {{riskColor}};
+      stroke-width: 9;
+      stroke-linecap: round;
+      stroke-dasharray: {{circumference}};
+      stroke-dashoffset: {{circumference}};
+      animation: fillGauge 1.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .gauge-center-text {
+      position: absolute;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .score-value {
+      font-size: 3rem;
+      font-weight: 800;
+      line-height: 1;
+      color: #0f172a;
+    }
+
+    .score-max {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      font-weight: 700;
+      text-transform: uppercase;
+      margin-top: 0.2rem;
+    }
+
+    .summary-content h2 {
+      margin: 0 0 0.4rem 0;
+      font-size: 1.25rem;
+      color: #0f172a;
+      font-weight: 700;
+    }
+
+    .summary-verdict {
+      color: #334155;
+      font-size: 1.05rem;
+      margin-bottom: 1.25rem;
+      line-height: 1.5;
+    }
+
+    /* Executive Stat Cards Row */
+    .stat-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 1rem;
+    }
+
+    .stat-card {
+      background: #ffffff;
+      border: 1px solid var(--border-color);
+      border-radius: 0.625rem;
+      padding: 0.85rem 1rem;
+      text-align: center;
+    }
+
+    .stat-card .val {
+      font-size: 1.4rem;
+      font-weight: 800;
+      line-height: 1.2;
+    }
+
+    .stat-card .lbl {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      font-weight: 700;
+      text-transform: uppercase;
+      margin-top: 0.2rem;
+    }
+
+    /* Category Section */
+    .section-title {
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: #0f172a;
+      margin: 0 0 1.5rem 0;
+      padding-bottom: 0.75rem;
+      border-bottom: 2px solid var(--border-color);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .category-card {
+      background: #ffffff;
+      border: 1px solid var(--border-color);
+      border-radius: 0.75rem;
+      padding: 1.5rem 1.75rem;
+      margin-bottom: 1.5rem;
+      transition: box-shadow 0.2s ease;
+    }
+
+    .category-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.5rem;
+      gap: 1rem;
+    }
+
+    .category-name-group {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+    }
+
+    .category-icon-box {
+      width: 36px;
+      height: 36px;
+      background: #eff6ff;
+      border-radius: 0.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .category-name {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: #0f172a;
+      margin: 0;
+    }
+
+    .category-weight {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      font-weight: 500;
+      margin-left: 0.5rem;
+    }
+
+    .category-score-badge {
+      font-size: 1.1rem;
+      font-weight: 800;
+      padding: 0.3rem 0.8rem;
+      border-radius: 0.5rem;
+    }
+
+    .category-description {
+      font-size: 0.875rem;
+      color: var(--text-muted);
+      margin-bottom: 1rem;
+    }
+
+    /* Horizontal Bar Matrix */
+    .bar-track {
+      height: 9px;
+      background: #e2e8f0;
+      border-radius: 5px;
+      overflow: hidden;
+      margin-bottom: 1.25rem;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 5px;
+      transition: width 1.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* Structured Audit Findings List */
+    .findings-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .finding-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.85rem;
+      font-size: 0.95rem;
+      color: #334155;
+      background: #f8fafc;
+      padding: 0.65rem 0.9rem;
+      border-radius: 0.5rem;
+      border: 1px solid #f1f5f9;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.2rem 0.6rem;
+      border-radius: 0.375rem;
+      font-size: 0.725rem;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      flex-shrink: 0;
+    }
+
+    .badge-pass { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+    .badge-warn { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+    .badge-fail { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+
+    /* Global Warnings Box */
+    .global-warnings-card {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 0.75rem;
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 2rem;
+    }
+
+    .global-warnings-title {
+      font-weight: 700;
+      color: #92400e;
+      margin: 0 0 0.75rem 0;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 1.05rem;
+    }
+
+    .warning-item {
+      color: #78350f;
+      font-size: 0.95rem;
+      margin-bottom: 0.4rem;
+      display: flex;
+      align-items: flex-start;
+      gap: 0.5rem;
+    }
+    .warning-item:last-child { margin-bottom: 0; }
+
+    /* Footer */
+    .report-footer {
+      text-align: center;
+      padding-top: 1.75rem;
+      border-top: 1px solid var(--border-color);
+      color: var(--text-muted);
+      font-size: 0.85rem;
+    }
+
+    @keyframes fillGauge { to { stroke-dashoffset: {{strokeDashoffset}}; } }
+
+    /* Screen Native Print Styling (@media print) */
+    @media print {
+      body {
+        background-color: #ffffff !important;
+        color: #000000 !important;
+      }
+      .top-navbar, .no-print {
+        display: none !important;
+      }
+      .report-wrapper {
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      .report-card {
+        border: none !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+      }
+      .category-card {
+        border: 1px solid #cbd5e1 !important;
+        box-shadow: none !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+      }
+    }
+
+    /* Temporary PDF capture mode styling */
+    body.is-generating-pdf .top-navbar, body.is-generating-pdf .no-print {
+      display: none !important;
+    }
+    body.is-generating-pdf .report-wrapper {
+      max-width: 100% !important;
+      margin: 0 !important;
+      padding: 0 !important;
+    }
+    body.is-generating-pdf .report-card {
+      border: none !important;
+      box-shadow: none !important;
+      padding: 0.5rem !important;
+    }
+  </style>
+</head>
+<body>
+  <!-- Top Action Bar -->
+  <header class="top-navbar no-print">
+    <div class="brand-title">
+      <svg width="22" height="22" fill="none" stroke="#2563eb" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+      TrustScore Executive Audit
+    </div>
+    <div class="nav-actions">
+      <a href="/" class="btn btn-secondary">
+        <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+        Analyze Another URL
+      </a>
+      <a href="/settings" class="btn btn-secondary">
+        <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+        Settings
+      </a>
+      <button onclick="window.print()" class="btn btn-secondary">
+        <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
+        Print Report
+      </button>
+      <button onclick="downloadPDF()" class="btn btn-primary">
+        <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+        Download PDF
+      </button>
+    </div>
+  </header>
+
+  <div class="report-wrapper">
+    <div class="report-card" id="mainReportCard">
+      
+      <!-- Header -->
+      <div class="audit-header">
+        <div class="target-info">
+          <h1>Website Trust & Security Audit</h1>
+          <a href="{{targetUrl}}" target="_blank" rel="noopener" class="target-url-link">{{targetUrl}}</a>
+          <div class="audit-timestamp">Generated on {{dateFormatted}}</div>
+        </div>
+        <div class="risk-badge">{{riskLabel}}</div>
+      </div>
+
+      <!-- Hero Summary -->
+      <div class="hero-grid">
+        <div class="gauge-container">
+          <div style="position: relative; display: flex; align-items: center; justify-content: center;">
+            <svg class="gauge-svg" viewBox="0 0 100 100">
+              <circle class="gauge-bg" cx="50" cy="50" r="45"></circle>
+              <circle class="gauge-fill" cx="50" cy="50" r="45"></circle>
+            </svg>
+            <div class="gauge-center-text">
+              <div class="score-value">{{score}}</div>
+              <div class="score-max">OUT OF 100</div>
+            </div>
+          </div>
+        </div>
+        
+        <div class="summary-content">
+          <h2>Audit Verdict Summary</h2>
+          <div class="summary-verdict">{{verdictText}}</div>
+          
+          <div class="stat-row">
+            <div class="stat-card">
+              <div class="val" style="color: #059669;">{{passCount}}</div>
+              <div class="lbl">Passed Checks</div>
+            </div>
+            <div class="stat-card">
+              <div class="val" style="color: #d97706;">{{warnCount}}</div>
+              <div class="lbl">Notices / Warnings</div>
+            </div>
+            <div class="stat-card">
+              <div class="val" style="color: #dc2626;">{{failCount}}</div>
+              <div class="lbl">Failed Checks</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {{{globalWarningsHtml}}}
+      {{{aiRefinementHtml}}}
+
+      <!-- Category Matrix -->
+      <h2 class="section-title">
+        <span>Category Performance Matrix</span>
+        <span style="font-size: 0.85rem; font-weight: 500; color: var(--text-muted);">5 Evaluated Buckets</span>
+      </h2>
+
+      {{{categoryCardsHtml}}}
+
+      <!-- Footer -->
+      <div class="report-footer">
+        <div><strong>TrustScore</strong> is an open-source package designed to analyze website trust based on domain infrastructure, content quality, structural integrity, review authenticity, and schema verification.</div>
+        <div style="margin-top: 0.5rem; font-weight: 500;">Crafted with ❤️ by <a href="https://codemedialabs.in" target="_blank" rel="noopener" style="color: #2563eb; text-decoration: none; font-weight: 700;">Code Media Labs</a></div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    // Animate progress bars on load
+    window.addEventListener('DOMContentLoaded', () => {
+      setTimeout(() => {
+        document.querySelectorAll('.bar-fill').forEach(el => {
+          el.style.width = el.getAttribute('data-width');
+        });
+      }, 100);
+    });
+
+    // Robust PDF Generator using live DOM with temporary print isolation
+    async function downloadPDF() {
+      const btn = event.currentTarget;
+      const originalText = btn.innerHTML;
+      btn.innerHTML = '<svg class="spinner" width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m0 14v1m8-8h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707"></path></svg> Generating PDF...';
+      btn.disabled = true;
+
+      // 1. Scroll to top so canvas origin is (0, 0)
+      window.scrollTo(0, 0);
+
+      // 2. Temporarily isolate report card
+      document.body.classList.add('is-generating-pdf');
+
+      // Ensure all progress bars are at full width
+      document.querySelectorAll('.bar-fill').forEach(el => {
+        el.style.width = el.getAttribute('data-width');
+      });
+
+      const element = document.getElementById('mainReportCard');
+
+      const opt = {
+        margin:       [0.3, 0.3, 0.3, 0.3],
+        filename:     'trustscore-audit-report.pdf',
+        image:        { type: 'jpeg', quality: 0.98 },
+        html2canvas:  { 
+          scale: 2, 
+          useCORS: true, 
+          backgroundColor: '#ffffff',
+          scrollY: 0,
+          scrollX: 0
+        },
+        jsPDF:        { unit: 'in', format: 'letter', orientation: 'portrait' },
+        pagebreak:    { mode: ['avoid-all', 'css', 'legacy'] }
+      };
+
+      try {
+        await html2pdf().set(opt).from(element).save();
+      } catch (err) {
+        console.error('PDF Generation Error:', err);
+      } finally {
+        document.body.classList.remove('is-generating-pdf');
+        btn.innerHTML = originalText;
+        btn.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>

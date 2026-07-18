@@ -75,7 +75,7 @@ export function calculateFinalScore(
   // We have 5 buckets now, so thresholds might adjust slightly
   if (missingDataPoints >= 3) {
     confidence = 'low';
-  } else if (missingDataPoints === 2 || missingDataPoints === 1) {
+  } else if (missingDataPoints === 2) {
     confidence = 'medium';
   } else {
     confidence = 'high';

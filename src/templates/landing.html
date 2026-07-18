@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>TrustScore - Website Trust & Security Audit</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-main: #f8fafc;
+      --card-bg: #ffffff;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --border-color: #e2e8f0;
+      --primary: #2563eb;
+    }
+
+    * { box-sizing: border-box; }
+
+    body { 
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; 
+      background-color: var(--bg-main);
+      color: var(--text-main); 
+      display: flex; 
+      flex-direction: column;
+      justify-content: center; 
+      align-items: center; 
+      min-height: 100vh; 
+      margin: 0; 
+      padding: 2rem 1rem;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container { 
+      background: var(--card-bg);
+      padding: 3rem 2.5rem; 
+      border-radius: 1.25rem; 
+      border: 1px solid var(--border-color);
+      box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.05), 0 4px 6px -2px rgba(0, 0, 0, 0.02);
+      text-align: center; 
+      width: 100%;
+      max-width: 560px;
+      animation: fadeInUp 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .shield-box {
+      width: 64px;
+      height: 64px;
+      background: #eff6ff;
+      border: 1px solid #dbeafe;
+      border-radius: 1rem;
+      margin: 0 auto 1.5rem auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--primary);
+    }
+
+    h1 { 
+      margin: 0 0 0.5rem 0; 
+      font-weight: 800;
+      font-size: 2.1rem;
+      color: var(--text-main);
+      letter-spacing: -0.02em;
+    }
+
+    p {
+      color: var(--text-muted);
+      margin-bottom: 2.25rem;
+      font-size: 1rem;
+      line-height: 1.5;
+    }
+
+    .input-group {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    input[type="text"] { 
+      padding: 1.1rem 1.1rem 1.1rem 2.8rem; 
+      border-radius: 0.625rem; 
+      border: 1px solid #cbd5e1; 
+      background: #ffffff;
+      color: var(--text-main);
+      font-size: 1rem;
+      outline: none; 
+      transition: all 0.2s;
+      width: 100%;
+      box-sizing: border-box;
+    }
+
+    input[type="text"]:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    }
+
+    .url-icon {
+      position: absolute;
+      left: 1rem;
+      top: 1.1rem;
+      color: #94a3b8;
+    }
+
+    button { 
+      padding: 1.1rem; 
+      background: var(--primary);
+      color: #ffffff; 
+      border: none; 
+      border-radius: 0.625rem; 
+      cursor: pointer; 
+      font-weight: 700; 
+      font-size: 1rem;
+      transition: all 0.2s ease; 
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    button:hover { 
+      background: #1d4ed8;
+      box-shadow: 0 6px 16px rgba(37, 99, 235, 0.35);
+      transform: translateY(-1px);
+    }
+
+    /* Features Grid */
+    .features-list {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.75rem;
+      margin-top: 2rem;
+      text-align: left;
+      border-top: 1px solid var(--border-color);
+      padding-top: 1.5rem;
+    }
+
+    .feature-item {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .feature-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--primary);
+    }
+
+    /* Loading Steps */
+    .loading-container {
+      display: none;
+      margin-top: 2rem;
+      text-align: left;
+    }
+
+    .step {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+      color: var(--text-muted);
+      margin-bottom: 1rem;
+      font-weight: 500;
+      font-size: 0.95rem;
+      opacity: 0.5;
+      transition: all 0.3s;
+    }
+
+    .step.active {
+      color: var(--text-main);
+      opacity: 1;
+      font-weight: 600;
+    }
+
+    .step.done {
+      color: var(--primary);
+      opacity: 1;
+    }
+
+    .step-icon {
+      width: 24px;
+      height: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .spinner {
+      width: 18px;
+      height: 18px;
+      border: 2px solid #e2e8f0;
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    .landing-footer {
+      margin-top: 2rem;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      max-width: 500px;
+    }
+
+    .landing-footer a {
+      color: var(--primary);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    @keyframes spin { 100% { transform: rotate(360deg); } }
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(15px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="shield-box">
+      <svg width="32" height="32" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
+      </svg>
+    </div>
+    <h1>TrustScore Audit</h1>
+    <p>Analyze any website to evaluate domain reputation, SSL security, structural integrity, and content authenticity.</p>
+    
+    <form action="/report" method="GET" id="analyzeForm">
+      <div class="input-group">
+        <svg class="url-icon" width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path></svg>
+        <input type="text" name="url" id="urlInput" placeholder="https://example.com" required autocomplete="off" />
+        <button type="submit" id="submitBtn">
+          Generate Audit Report 
+          <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+        </button>
+      </div>
+      <div id="errorMsg" style="display: none; color: #dc2626; font-size: 0.85rem; margin-top: 0.5rem; text-align: left; font-weight: 600;">
+        ⚠️ Please enter a valid website URL (e.g. example.com).
+      </div>
+
+      <div class="features-list">
+        <div class="feature-item"><div class="feature-dot"></div> Domain & SSL Security</div>
+        <div class="feature-item"><div class="feature-dot"></div> Content Quality Check</div>
+        <div class="feature-item"><div class="feature-dot"></div> Technical Structure</div>
+        <div class="feature-item"><div class="feature-dot"></div> Schema & Identity</div>
+      </div>
+    </form>
+    
+    <div class="loading-container" id="loadingContainer">
+      <div class="step active" id="step1">
+        <div class="step-icon"><div class="spinner"></div></div>
+        Fetching domain and security headers...
+      </div>
+      <div class="step" id="step2">
+        <div class="step-icon"></div>
+        Evaluating content & structural trust...
+      </div>
+      <div class="step" id="step3">
+        <div class="step-icon"></div>
+        Compiling executive audit report...
+      </div>
+    </div>
+  </div>
+
+  <div class="landing-footer">
+    <div><strong>TrustScore</strong> is an open-source website audit package.</div>
+    <div style="margin-top: 0.3rem;">Crafted with ❤️ by <a href="https://codemedialabs.in" target="_blank" rel="noopener">Code Media Labs</a></div>
+  </div>
+
+  <script>
+    const form = document.getElementById('analyzeForm');
+    const input = document.getElementById('urlInput');
+    const errorMsg = document.getElementById('errorMsg');
+
+    function checkValidUrl(str) {
+      if (!str || typeof str !== 'string') return false;
+      let val = str.trim();
+      if (val.includes(' ') || val.length < 3) return false;
+      if (!/^https?:\/\//i.test(val)) val = 'https://' + val;
+      try {
+        const u = new URL(val);
+        if (u.hostname === 'localhost' || u.hostname === '127.0.0.1') return true;
+        if (!u.hostname.includes('.') || u.hostname.startsWith('.') || u.hostname.endsWith('.') || u.hostname.includes('..')) return false;
+        const parts = u.hostname.split('.');
+        const tld = parts[parts.length - 1];
+        return tld && tld.length >= 2 && /^[a-z0-9-]+$/i.test(tld);
+      } catch {
+        return false;
+      }
+    }
+    
+    input.addEventListener('input', () => {
+      const val = input.value.trim();
+      if (val && !checkValidUrl(val)) {
+        input.style.borderColor = '#dc2626';
+        errorMsg.style.display = 'block';
+      } else {
+        input.style.borderColor = '';
+        errorMsg.style.display = 'none';
+      }
+    });
+
+    form.addEventListener('submit', function(e) {
+      const val = input.value.trim();
+      if (!checkValidUrl(val)) {
+        e.preventDefault();
+        input.style.borderColor = '#dc2626';
+        errorMsg.style.display = 'block';
+        return false;
+      }
+
+      form.style.display = 'none';
+      document.getElementById('loadingContainer').style.display = 'block';
+      
+      const checkIcon = '<svg width="20" height="20" fill="none" stroke="#2563eb" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path></svg>';
+      const spinner = '<div class="spinner"></div>';
+      
+      setTimeout(() => {
+        document.getElementById('step1').className = 'step done';
+        document.getElementById('step1').querySelector('.step-icon').innerHTML = checkIcon;
+        document.getElementById('step2').className = 'step active';
+        document.getElementById('step2').querySelector('.step-icon').innerHTML = spinner;
+      }, 1500);
+      
+      setTimeout(() => {
+        document.getElementById('step2').className = 'step done';
+        document.getElementById('step2').querySelector('.step-icon').innerHTML = checkIcon;
+        document.getElementById('step3').className = 'step active';
+        document.getElementById('step3').querySelector('.step-icon').innerHTML = spinner;
+      }, 3500);
+    });
+  </script>
+</body>
+</html>

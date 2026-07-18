@@ -7,6 +7,7 @@ import { fetchPage } from './core/fetchPage.js';
 import { calculateFinalScore } from './core/scoringEngine.js';
 import { TrustScoreOptions, TrustScoreResult } from './core/types.js';
 import { isValidUrl } from './utils/urlValidator.js';
+import { loadConfig } from './utils/config.js';
 
 export * from './core/types.js';
 
@@ -102,25 +103,38 @@ export async function analyze(
   };
 
   // 4. AI Refinement
-  if (options.aiProvider && options.aiProvider.type) {
+  let aiConfig = options.aiProvider;
+  if (!aiConfig || !aiConfig.type) {
+    const saved = loadConfig();
+    if (saved.aiProvider) {
+      aiConfig = {
+        type: saved.aiProvider as any,
+        apiKey: saved.apiKey || process.env[`${saved.aiProvider.toUpperCase()}_API_KEY`],
+        model: saved.model,
+        baseUrl: saved.baseUrl,
+      };
+    }
+  }
+
+  if (aiConfig && aiConfig.type) {
     try {
       const snippetLength = 2000;
       const snippet = fetchResult.text.substring(0, snippetLength);
 
       let adapter;
-      if (options.aiProvider.type === 'openai') {
+      if (aiConfig.type === 'openai') {
         adapter = (await import('./ai/openai.js')).openaiAdapter;
-      } else if (options.aiProvider.type === 'anthropic') {
+      } else if (aiConfig.type === 'anthropic') {
         adapter = (await import('./ai/anthropic.js')).anthropicAdapter;
-      } else if (options.aiProvider.type === 'groq') {
+      } else if (aiConfig.type === 'groq') {
         adapter = (await import('./ai/groq.js')).groqAdapter;
-      } else if (options.aiProvider.type === 'ollama') {
+      } else if (aiConfig.type === 'ollama') {
         adapter = (await import('./ai/ollama.js')).ollamaAdapter;
       }
 
       if (adapter) {
         finalResult.aiRefinement = await adapter.refineScore(
-          options.aiProvider,
+          aiConfig,
           finalResult,
           snippet
         );

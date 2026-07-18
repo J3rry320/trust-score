@@ -1,13 +1,33 @@
 import express from 'express';
 import { analyze } from './index.js';
-import { landingPageTemplate, generateReportHtml } from './reportTemplate.js';
+import { landingPageTemplate, generateReportHtml, generateSettingsPageHtml } from './reportTemplate.js';
 import { isValidUrl } from './utils/urlValidator.js';
+import { loadConfig, saveConfig } from './utils/config.js';
 
 export function startServer(port: number = 3000) {
   const app = express();
+  app.use(express.json());
 
   app.get('/', (req, res) => {
     res.send(landingPageTemplate);
+  });
+
+  app.get('/settings', (req, res) => {
+    const config = loadConfig();
+    res.send(generateSettingsPageHtml(config));
+  });
+
+  app.get('/api/config', (req, res) => {
+    res.json(loadConfig());
+  });
+
+  app.post('/api/config', (req, res) => {
+    try {
+      saveConfig(req.body);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
   });
 
   // JSON endpoint for potential AJAX integration

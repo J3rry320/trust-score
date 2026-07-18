@@ -5,6 +5,8 @@ import { startServer } from '../src/server.js';
 import chalk from 'chalk';
 import boxen from 'boxen';
 import ora from 'ora';
+import readline from 'readline';
+import { loadConfig, saveConfig, getConfigPath } from '../src/utils/config.js';
 
 const program = new Command();
 
@@ -105,6 +107,79 @@ program
     );
     console.log(chalk.gray('Starting server...'));
     startServer(parseInt(options.port, 10));
+  });
+
+program
+  .command('configure')
+  .alias('config')
+  .description('Configure default AI LLM provider, API key, and model settings')
+  .option('-p, --provider <type>', 'AI Provider (openai, anthropic, groq, ollama)')
+  .option('-k, --api-key <key>', 'API Key')
+  .option('-m, --model <model>', 'Model name')
+  .option('-b, --base-url <url>', 'Base URL for Ollama / proxy')
+  .option('--show', 'Display current saved configuration')
+  .action(async (options) => {
+    if (options.show) {
+      const current = loadConfig();
+      const maskedKey = current.apiKey ? `${current.apiKey.substring(0, 5)}...${current.apiKey.slice(-4)}` : 'None';
+      console.log(boxen(
+        `${chalk.bold.cyan('⚙️ Current TrustScore Configuration')}\n\n` +
+        `Config File: ${chalk.gray(getConfigPath())}\n\n` +
+        `AI Provider : ${current.aiProvider ? chalk.green(current.aiProvider) : chalk.gray('Disabled')}\n` +
+        `API Key     : ${chalk.yellow(maskedKey)}\n` +
+        `Model       : ${current.model ? chalk.white(current.model) : chalk.gray('Default')}\n` +
+        `Base URL    : ${current.baseUrl ? chalk.white(current.baseUrl) : chalk.gray('Default')}`,
+        { padding: 1, borderStyle: 'round', borderColor: 'cyan' }
+      ));
+      return;
+    }
+
+    if (options.provider || options.apiKey || options.model || options.baseUrl) {
+      saveConfig({
+        aiProvider: options.provider as any,
+        apiKey: options.apiKey,
+        model: options.model,
+        baseUrl: options.baseUrl,
+      });
+      console.log(chalk.green(`\n✅ Configuration updated and saved to ${getConfigPath()}\n`));
+      return;
+    }
+
+    // Interactive prompt
+    const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+    const question = (query: string) => new Promise<string>((resolve) => rl.question(query, resolve));
+
+    console.log(boxen(chalk.bold.cyan('⚙️ Interactive TrustScore Configuration'), { padding: 1, borderStyle: 'round', borderColor: 'cyan' }));
+    
+    const current = loadConfig();
+    console.log(chalk.gray('Press Enter to keep current value.\n'));
+
+    const providerInput = await question(chalk.bold(`1. AI Provider (openai/anthropic/groq/ollama/none) [${current.aiProvider || 'none'}]: `));
+    const selectedProvider = providerInput.trim().toLowerCase();
+    
+    let aiProvider = current.aiProvider;
+    if (selectedProvider === 'none') aiProvider = '';
+    else if (['openai', 'anthropic', 'groq', 'ollama'].includes(selectedProvider)) aiProvider = selectedProvider as any;
+
+    const apiKeyInput = await question(chalk.bold(`2. API Key [${current.apiKey ? '********' : 'none'}]: `));
+    const apiKey = apiKeyInput.trim() || current.apiKey;
+
+    const modelInput = await question(chalk.bold(`3. Model Name [${current.model || 'default'}]: `));
+    const model = modelInput.trim() || current.model;
+
+    const baseUrlInput = await question(chalk.bold(`4. Base URL (Ollama/proxy) [${current.baseUrl || 'none'}]: `));
+    const baseUrl = baseUrlInput.trim() || current.baseUrl;
+
+    rl.close();
+
+    saveConfig({
+      aiProvider,
+      apiKey,
+      model,
+      baseUrl,
+    });
+
+    console.log(chalk.green(`\n✅ Configuration saved successfully to ${getConfigPath()}\n`));
   });
 
 program
