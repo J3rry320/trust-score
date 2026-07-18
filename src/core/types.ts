@@ -9,6 +9,7 @@ export interface TrustScoreOptions {
   aiProvider?: AIProviderOptions;
   timeoutMs?: number;
   userAgent?: string;
+  deepImages?: boolean;
 }
 
 export interface BucketResult {

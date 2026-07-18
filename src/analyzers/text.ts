@@ -17,31 +17,36 @@ export function analyzeText(fetchResult: FetchResult): BucketResult {
     };
   }
 
+  // Compromise NLP parsing
+  const doc = nlp(text);
+  const wordCount = doc.terms().length || text.split(/\s+/).length;
+  const isShortText = wordCount < 250;
+
   // 1. Readability
   try {
-    const fleschKincaidGrade = readability.fleschKincaidGrade(text);
-    const readingEase = readability.fleschReadingEase(text);
+    const fleschKincaidGrade = Math.round(readability.fleschKincaidGrade(text) * 10) / 10;
+    const readingEase = Math.round(readability.fleschReadingEase(text) * 10) / 10;
     
-    if (fleschKincaidGrade < 4 || readingEase > 90) {
-      score -= 15;
-      details.push(
-        `Readability level is extremely low (Grade ${fleschKincaidGrade}, Ease ${readingEase}), often indicative of thin or spammy content (-15 points).`
-      );
-    } else if (fleschKincaidGrade > 16 || readingEase < 30) {
-      score -= 10;
-      details.push(
-        `Readability level is unusually high/complex (Grade ${fleschKincaidGrade}, Ease ${readingEase}), might be obfuscated or keyword stuffed (-10 points).`
-      );
+    if (!isShortText) {
+      if (fleschKincaidGrade < 3 || readingEase > 95) {
+        score -= 10;
+        details.push(
+          `Readability level is extremely low (Grade ${fleschKincaidGrade}, Ease ${readingEase}), often indicative of thin or spammy content (-10 points).`
+        );
+      } else if (fleschKincaidGrade > 20 || (readingEase < 10 && fleschKincaidGrade > 16)) {
+        score -= 10;
+        details.push(
+          `Readability level is unusually complex/dense (Grade ${fleschKincaidGrade}, Ease ${readingEase}), might be obfuscated or keyword stuffed (-10 points).`
+        );
+      } else {
+        details.push(`Standard readability level detected (Grade ${fleschKincaidGrade}, Ease ${readingEase}).`);
+      }
     } else {
-      details.push(`Standard readability level detected (Grade ${fleschKincaidGrade}, Ease ${readingEase}).`);
+      details.push(`Concise, standard readability level detected (Grade ${fleschKincaidGrade}, Ease ${readingEase}).`);
     }
   } catch {
     details.push('Could not calculate readability metrics.');
   }
-
-  // Compromise NLP parsing
-  const doc = nlp(text);
-  const wordCount = doc.terms().length || text.split(/\s+/).length;
 
   // 2. Urgency and Superlatives (NLP based)
   // Instead of hardcoded lexicons, we use NLP matching rules

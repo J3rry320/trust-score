@@ -1,0 +1,209 @@
+#!/usr/bin/env node
+import { Command } from 'commander';
+import { analyze } from '../src/index.js';
+import { startServer } from '../src/server.js';
+import chalk from 'chalk';
+import boxen from 'boxen';
+import ora from 'ora';
+
+const program = new Command();
+
+const BUCKET_LABELS: Record<string, string> = {
+  domainTrust: '🔒 Domain Trust',
+  contentQuality: '📝 Content Quality',
+  structuralTrust: '🏗️ Structural Trust',
+  reviewAuthenticity: '⭐ Review Authenticity',
+  schemaAuthenticity: '🔗 Schema Authenticity',
+};
+
+// Helper to draw a progress bar
+function drawBar(score: number): string {
+  const totalBars = 20;
+  const filledBars = Math.round((score / 100) * totalBars);
+  const emptyBars = totalBars - filledBars;
+  
+  let colorFn = chalk.red;
+  if (score >= 80) colorFn = chalk.green;
+  else if (score >= 50) colorFn = chalk.yellow;
+
+  const filledStr = colorFn('█'.repeat(filledBars));
+  const emptyStr = chalk.gray('░'.repeat(emptyBars));
+  return `[${filledStr}${emptyStr}]`;
+}
+
+function getVerdict(score: number): { text: string, color: typeof chalk.green } {
+  if (score >= 80) return { text: '✅ This site appears highly trustworthy.', color: chalk.green };
+  if (score >= 50) return { text: '⚠️ Exercise caution, some trust signals are missing or weak.', color: chalk.yellow };
+  return { text: '❌ This site shows significant red flags. Proceed with extreme caution.', color: chalk.red };
+}
+
+function formatDetailLine(detail: string): string {
+  const lower = detail.toLowerCase();
+  if (
+    lower.startsWith('no manipulative') ||
+    lower.startsWith('no mixed content') ||
+    lower.includes('valid and trusted') ||
+    lower.includes('uses secure https') ||
+    lower.includes('valid favicon') ||
+    lower.includes('standard readability') ||
+    lower.includes('concise, standard readability')
+  ) {
+    return chalk.green(`  ✓ ${detail}`);
+  }
+  if (
+    lower.includes('too little text') ||
+    lower.includes('too short') ||
+    lower.includes('insufficient text') ||
+    lower.includes('(-25 points)') ||
+    lower.includes('(-30 points)') ||
+    lower.includes('(-40 points)') ||
+    lower.includes('(-50 points)') ||
+    lower.includes('failed') ||
+    lower.includes('invalid') ||
+    lower.includes('insecure') ||
+    lower.includes('missing privacy policy and terms')
+  ) {
+    return chalk.red(`  ✗ ${detail}`);
+  }
+  if (
+    lower.includes('(-') ||
+    lower.includes('unusually high') ||
+    lower.includes('low number') ||
+    lower.includes('suspiciously') ||
+    lower.includes('could not determine') ||
+    lower.includes('no obvious') ||
+    lower.includes('no physical') ||
+    lower.includes('no contact info') ||
+    lower.includes('no social') ||
+    lower.includes('no schema') ||
+    lower.includes('no organizational') ||
+    lower.includes('no structured review') ||
+    lower.includes('no exif')
+  ) {
+    return chalk.yellow(`  ⚠ ${detail}`);
+  }
+  return chalk.green(`  ✓ ${detail}`);
+}
+
+program
+  .name('trustscore')
+  .description('Analyze any webpage and generate a 0-100 trust score using heuristics.')
+  .version('v1');
+
+program
+  .command('web')
+  .description('Start the TrustScore web dashboard')
+  .option('-p, --port <number>', 'Port to listen on', '3000')
+  .action((options) => {
+    console.log(
+      boxen(chalk.cyan.bold('🛡️ TrustScore Web Dashboard'), {
+        padding: 1,
+        margin: 1,
+        borderStyle: 'round',
+        borderColor: 'cyan',
+      })
+    );
+    console.log(chalk.gray('Starting server...'));
+    startServer(parseInt(options.port, 10));
+  });
+
+program
+  .argument('[url]', 'URL of the webpage to analyze (default behavior)')
+  .option('--json', 'Output results in JSON format')
+  .option('--provider <type>', 'AI Provider (openai, anthropic, groq, ollama)')
+  .option('--api-key <key>', 'API Key for the AI Provider')
+  .option('--model <model>', 'Model name for the AI Provider')
+  .option('--base-url <url>', 'Base URL for Ollama or custom endpoints')
+  .option('--deep-images', 'Fetch EXIF data for images (Slower but more accurate)')
+  .action(async (url, options) => {
+    // If no arguments were passed, display help
+    if (!url && !process.argv.includes('web')) {
+      program.help();
+      return;
+    }
+    
+    // Ignore if 'web' was somehow matched here, commander handles it above
+    if (url === 'web') return;
+
+    let aiProvider;
+    
+    if (options.provider) {
+      aiProvider = {
+        type: options.provider as 'openai' | 'anthropic' | 'groq' | 'ollama',
+        apiKey: options.apiKey || process.env[`${options.provider.toUpperCase()}_API_KEY`],
+        model: options.model,
+        baseUrl: options.baseUrl
+      };
+    }
+
+    let spinner;
+
+    try {
+      if (!options.json) {
+        console.log(
+          boxen(
+            `${chalk.bold.cyan('🛡️ TrustScore v1')}\n${chalk.gray(`Analyzing ${url} ...`)}`,
+            { padding: 1, margin: { top: 1, bottom: 1 }, borderStyle: 'round', borderColor: 'cyan' }
+          )
+        );
+        spinner = ora('Fetching page and running analyzers...').start();
+      }
+
+      const result = await analyze(url, { 
+        aiProvider,
+        deepImages: options.deepImages
+      });
+
+      if (spinner) spinner.succeed('Analysis complete\n');
+
+      if (options.json) {
+        console.log(JSON.stringify(result, null, 2));
+        return;
+      }
+
+      // Display overall score in a box
+      const verdict = getVerdict(result.score);
+      const verdictBox = boxen(
+        `${chalk.bold('Score:')} ${verdict.color.bold(`${result.score}/100`)}  ·  ${chalk.gray(`Confidence: ${result.confidence}`)}\n\n${verdict.color(verdict.text)}`,
+        { padding: 1, margin: { bottom: 1 }, borderStyle: 'round', borderColor: result.score >= 80 ? 'green' : result.score >= 50 ? 'yellow' : 'red' }
+      );
+      
+      console.log(verdictBox);
+
+      // Warning summary (if critical)
+      if (result.warnings && result.warnings.length > 0) {
+        const warningText = result.warnings.map((w: string) => `! ${w}`).join('\n');
+        console.log(boxen(chalk.yellow(warningText), { title: 'Global Warnings', padding: 1, margin: { bottom: 1 }, borderColor: 'yellow' }));
+      }
+
+      for (const [key, bucket] of Object.entries(result.buckets)) {
+        const label = BUCKET_LABELS[key] || key;
+        const scoreStr = String(bucket.score).padStart(3, ' ');
+        console.log(`${chalk.bold(label)}  ${chalk.gray('.'.repeat(Math.max(0, 30 - label.length)))}  ${chalk.bold(`${scoreStr}/100`)}`);
+        console.log(`   ${drawBar(bucket.score as number)}`);
+        
+        (bucket.details as string[]).forEach(d => console.log(formatDetailLine(d)));
+        console.log(); // blank line
+      }
+
+      if (result.aiRefinement) {
+        console.log(boxen(
+          `${chalk.bold.magenta('🤖 AI Refinement')}\n\nAdjusted Score: ${chalk.bold(`${result.aiRefinement.adjustedScore}/100`)}\n\n${chalk.italic(result.aiRefinement.rationale)}`,
+          { padding: 1, borderColor: 'magenta', borderStyle: 'round' }
+        ));
+      }
+
+      console.log(
+        chalk.gray('─'.repeat(70)) + '\n' +
+        chalk.gray(' 🛡️ TrustScore is an open-source website audit package.\n') +
+        chalk.gray(' Crafted with ❤️ by ') + chalk.cyan.bold('Code Media Labs') + chalk.gray(' (') + chalk.cyan.underline('https://codemedialabs.in') + chalk.gray(')\n')
+      );
+
+    } catch (error: any) {
+      if (spinner) spinner.fail('Analysis failed');
+      console.error(chalk.red.bold('Error analyzing URL:'), error.message);
+      process.exit(1);
+    }
+  });
+
+program.parse();
