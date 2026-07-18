@@ -1,14 +1,16 @@
-import { FetchResult, BucketResult } from '../core/types.js';
+import { BucketResult, FetchResult } from '../core/types.js';
 
 export function analyzeStructure(fetchResult: FetchResult): BucketResult {
   let score = 100;
-  let weight = 25; // 25% Technical/Security & Structural Trust combined
+  const weight = 25; // 25% Technical/Security & Structural Trust combined
   const details: string[] = [];
   const { $, url, html } = fetchResult;
 
   // 1. Contact Information
   const hasEmail = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/.test(html);
-  const hasPhone = /(?:\+?(\d{1,3}))?[-. (]*(\d{3})[-. )]*(\d{3})[-. ]*(\d{4})(?: *x(\d+))?/.test(html); // basic US/intl match
+  const hasPhone = /(?:\+?(\d{1,3}))?[-. (]*(\d{3})[-. )]*(\d{3})[-. ]*(\d{4})(?: *x(\d+))?/.test(
+    html
+  ); // basic US/intl match
   const hasContactLink = $('a[href*="contact"], a:contains("Contact")').length > 0;
 
   if (hasEmail || hasPhone || hasContactLink) {
@@ -37,7 +39,9 @@ export function analyzeStructure(fetchResult: FetchResult): BucketResult {
     const httpImages = $('img[src^="http://"]').length;
     if (httpImages > 0) {
       score -= 15;
-      details.push(`Found ${httpImages} instances of insecure mixed content (HTTP images) (-15 points).`);
+      details.push(
+        `Found ${httpImages} instances of insecure mixed content (HTTP images) (-15 points).`
+      );
     } else {
       details.push('No mixed content detected.');
     }
@@ -58,6 +62,6 @@ export function analyzeStructure(fetchResult: FetchResult): BucketResult {
     score,
     weight,
     details,
-    dataAvailable: true
+    dataAvailable: true,
   };
 }

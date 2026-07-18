@@ -47,6 +47,12 @@ If both Review and Schema Authenticity data are present, weights adjust dynamica
 - **Legal Pages**: Missing Privacy and Terms loses 25 points.
 - **Mixed Content**: HTTP images on HTTPS loses 15 points.
 - **Favicon**: Missing favicon loses 5 points.
+- **Image Intelligence**:
+  - **Alt Text**: Penalizes for missing alt text (-10 points) or excessively long keyword stuffing (-10 points).
+  - **Placeholders**: Penalizes reliance on dummy image domains like `dummyimage.com` (-20 points).
+  - **Filenames**: Penalizes lazy, messy filenames like `screenshot` or `whatsapp` (-10 points).
+  - **Hotlinking**: Penalizes heavy reliance on external images from non-CDN/non-free hosts (-15 points).
+  - **EXIF (Deep Mode)**: With `--deep-images`, fetches images and checks for EXIF data (+15 points if found).
 
 ## AI Refinement (Optional)
 If an AI provider is configured, it is fed a text snippet and the heuristic score. The AI can adjust the final score by a maximum of **±15 points**. This hard cap ensures the score remains grounded in the heuristics and prevents prompt-injection manipulation.
