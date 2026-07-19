@@ -120,7 +120,7 @@ export async function analyzeImages(fetchResult: FetchResult, options?: TrustSco
         if (exif && Object.keys(exif).length > 0) {
           exifFound++;
         }
-      } catch (e) {
+      } catch {
         // ignore fetch or parse errors
       }
     }

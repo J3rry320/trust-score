@@ -24,16 +24,28 @@ If both Review and Schema Authenticity data are present, weights adjust dynamica
   - **Burn & Churn**: Domains expiring in < 30 days are heavily penalized (-25 points).
 
 ### 2. Content Quality (Powered by Compromise NLP)
-- **Readability**: Very low readability (< grade 4) loses 15 points. Very high (> grade 16) loses 10 points.
-- **Urgency Lexicon**: High density of manipulative words (e.g., "act now") loses 20 points.
-- **Superlative Lexicon**: High density of exaggerated claims (e.g., "miracle") loses 15 points.
-- **Linguistic Red Flags**: High ratio of adjectives to nouns, or excessive use of imperative verbs mixed with urgency, loses points.
+- **Readability**: Low readability (< grade 3 or ease > 95) or overly complex/dense readability (> grade 20) loses 10 points.
+- **Vocabulary Diversity**: Low Type-Token Ratio (< 35% unique words on texts > 150 words), indicative of repetitive bot text, loses 10 points.
+- **Keyword Stuffing**: High phrase repetition detected via 2-gram / 3-gram frequency analysis (> 3.5% phrase density) loses 15 points.
+- **Scam & Phishing Triggers**: High-risk scam phrases ("double your money", "guaranteed profit/returns", "risk-free investment", "send bitcoin") lose 20 points.
+- **Typography & Formatting Anomalies**: Excessive ALL CAPS shouting (> 18% uppercase letters) loses 10 points. Excessive dramatic punctuation (`!!!`, `$$$`, `???`) loses 10 points.
+- **Urgency Lexicon**: High density of urgency/pressure language (e.g. "act now", "limited time") loses 20 points.
+- **Superlative Lexicon**: High density of exaggerated claims (e.g. "miracle", "secret") loses 15 points.
+- **Linguistic Red Flags**: High ratio of adjectives to nouns (> 0.8) loses 10 points.
 - **Duplication**: Repetitive boilerplate sentences (detected via NLP sentence boundary analysis) lose 20 points.
 
 ### 3. Review Authenticity
-- Extracts Schema.org `AggregateRating` and `Review` tags (supports JSON-LD arrays and Microdata).
-- **Low Volume**: < 5 reviews loses 10 points.
-- **Suspicious Score**: Average > 4.9 with volume loses 15 points. Average < 3.0 loses 30 points.
+- **Multi-Source Extraction**: Parses Schema.org `AggregateRating` and `Review` tags from nested JSON-LD arrays (`Product`, `LocalBusiness`, `Organization`, `Service`, `SoftwareApplication`, etc.), Microdata, and falls back to HTML DOM star ratings and testimonial elements.
+- **Scale Normalization**: Automatically normalizes non-standard rating scales (e.g. 10-point or 100-point scales) down to a standard 5.0 rating scale.
+- **Third-Party Verification**: Detects integrated widgets and badges from 12 major verified review platforms (Trustpilot, Google Customer Reviews, BBB, Yotpo, Judge.me, Okendo, Stamped.io, Bazaarvoice, Loox, Feefo, Sitejabber, ResellerRatings) to validate high ratings and award verification trust confirmation.
+- **Volume & Rating Scoring**:
+  - **Low Volume**: < 5 reviews loses 10 points.
+  - **Suspicious Score**: Rating ≥ 4.9 with volume > 10 without verified third-party platform integration loses 15 points.
+  - **Poor / Mediocre Ratings**: Rating < 3.0 loses 30 points; rating 3.0 to 3.9 loses 10 points.
+- **Fraud & Anomaly Detection**:
+  - **Duplicate Content**: Duplicate review text copied across reviews loses 15 points.
+  - **Generic Spam / Brevity**: High proportion (> 50%) of ultra-short (< 15 chars) generic reviews loses 10 points.
+  - **Date Clustering**: Unnatural review date clustering (all reviews published on the exact same date) loses 10 points.
 
 ### 4. Schema Authenticity
 - Extracts Schema.org `Organization`, `LocalBusiness`, `ProfessionalService`, etc.

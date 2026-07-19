@@ -41,6 +41,6 @@ export function saveConfig(config: TrustScoreConfig): void {
 
     fs.writeFileSync(CONFIG_FILE, JSON.stringify(updated, null, 2), 'utf-8');
   } catch (error: any) {
-    throw new Error(`Failed to save config to ${CONFIG_FILE}: ${error.message}`);
+    throw new Error(`Failed to save config to ${CONFIG_FILE}: ${error.message}`, { cause: error });
   }
 }

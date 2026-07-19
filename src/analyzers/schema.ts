@@ -20,6 +20,7 @@ export function analyzeSchema(fetchResult: FetchResult): BucketResult {
       if (!content) {
         content = $(el).html() || $(el).text() || '{}';
       }
+      // eslint-disable-next-line no-control-regex
       content = content.replace(/[\u0000-\u001F\u007F-\u009F]/g, "");
 
       const json = JSON.parse(content);
@@ -53,7 +54,7 @@ export function analyzeSchema(fetchResult: FetchResult): BucketResult {
       };
 
       checkNode(json);
-    } catch (e) {
+    } catch {
       // Ignore
     }
   });
