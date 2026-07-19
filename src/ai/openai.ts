@@ -1,6 +1,5 @@
-import { AIProviderAdapter } from './providerAdapter.js';
+import { AIProviderAdapter, buildSystemPrompt, parseAIRefinementResponse } from './providerAdapter.js';
 import { AIRefinement, AIProviderOptions, TrustScoreResult } from '../core/types.js';
-import { buildSystemPrompt, clampAdjustment } from './providerAdapter.js';
 
 export const openaiAdapter: AIProviderAdapter = {
   async refineScore(options: AIProviderOptions, currentResult: TrustScoreResult, pageTextSnippet: string): Promise<AIRefinement> {
@@ -18,18 +17,7 @@ export const openaiAdapter: AIProviderAdapter = {
       response_format: { type: 'json_object' }
     });
 
-    try {
-      const content = response.choices[0].message.content || '{}';
-      const parsed = JSON.parse(content);
-      return {
-        adjustedScore: currentResult.score + clampAdjustment(parsed.adjustment),
-        rationale: parsed.rationale || 'No rationale provided by AI.'
-      };
-    } catch (e) {
-      return {
-        adjustedScore: currentResult.score,
-        rationale: 'Failed to parse AI response.'
-      };
-    }
+    const content = response.choices[0].message.content || '{}';
+    return parseAIRefinementResponse(content, currentResult.score);
   }
 };

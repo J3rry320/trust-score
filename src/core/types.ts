@@ -19,8 +19,17 @@ export interface BucketResult {
   dataAvailable?: boolean;
 }
 
+export interface AISentimentAnalysis {
+  tone: 'authoritative' | 'commercial' | 'sensational' | 'suspicious' | 'neutral';
+  promotionalPush: 'low' | 'moderate' | 'aggressive';
+}
+
 export interface AIRefinement {
   adjustedScore: number;
+  summary: string;
+  keyStrengths: string[];
+  keyRisks: string[];
+  sentimentAnalysis?: AISentimentAnalysis;
   rationale: string;
 }
 

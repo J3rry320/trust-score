@@ -226,10 +226,10 @@
           <label for="aiProvider">AI Provider</label>
           <select id="aiProvider" name="aiProvider">
             <option value="" {{provider_none_selected}}>Disabled / None</option>
-            <option value="openai" {{provider_openai_selected}}>OpenAI (GPT-4o / GPT-4o-mini)</option>
-            <option value="anthropic" {{provider_anthropic_selected}}>Anthropic (Claude 3.5 Sonnet)</option>
-            <option value="groq" {{provider_groq_selected}}>Groq (Llama 3 / Mixtral)</option>
-            <option value="ollama" {{provider_ollama_selected}}>Ollama (Local LLM)</option>
+            <option value="openai" {{provider_openai_selected}}>OpenAI (GPT-5.6 Sol, GPT-5.4-mini, o4-mini, GPT-4o)</option>
+            <option value="anthropic" {{provider_anthropic_selected}}>Anthropic (Claude 5 Sonnet, Claude 3.7 Sonnet, Claude 4.8 Opus)</option>
+            <option value="groq" {{provider_groq_selected}}>Groq (Llama 4 Scout, Llama 3.3 70B, GPT-OSS 120B, DeepSeek R1)</option>
+            <option value="ollama" {{provider_ollama_selected}}>Ollama (Qwen3:30b, Llama 3.3, DeepSeek-R1, Gemma 4)</option>
           </select>
           <div class="help-text">Select your preferred LLM provider for AI refinement.</div>
         </div>
@@ -245,8 +245,9 @@
 
         <div class="form-group">
           <label for="model">Model Name (Optional)</label>
-          <input type="text" id="model" name="model" value="{{model}}" placeholder="e.g. gpt-4o-mini, claude-3-5-sonnet-20240620, llama3-8b-8192" />
-          <div class="help-text">Override the default model for the selected provider.</div>
+          <input type="text" id="model" name="model" value="{{model}}" list="modelSuggestions" placeholder="e.g. gpt-5.4-mini, claude-3-7-sonnet-latest, llama-3.3-70b-versatile, qwen3:30b" />
+          <datalist id="modelSuggestions"></datalist>
+          <div class="help-text">Select from suggested models or type any custom model name.</div>
         </div>
 
         <div class="form-group" id="baseUrlGroup">
@@ -273,6 +274,57 @@
     const toggleKeyBtn = document.getElementById('toggleKeyBtn');
     const apiKeyInput = document.getElementById('apiKey');
     const toastMsg = document.getElementById('toastMsg');
+    const providerSelect = document.getElementById('aiProvider');
+    const datalist = document.getElementById('modelSuggestions');
+
+    const MODEL_RECOMMENDATIONS = {
+      openai: [
+        'gpt-5.4-mini (Recommended)',
+        'gpt-5.6-sol (Flagship)',
+        'gpt-5.6-terra',
+        'gpt-4o-mini',
+        'gpt-4o',
+        'o4-mini (Reasoning)',
+        'o3-pro'
+      ],
+      anthropic: [
+        'claude-3-7-sonnet-latest (Recommended)',
+        'claude-5-sonnet (Flagship)',
+        'claude-4.8-opus',
+        'claude-3-5-sonnet-latest',
+        'claude-3-5-haiku-latest'
+      ],
+      groq: [
+        'llama-3.3-70b-versatile (Recommended)',
+        'llama-4-scout (Latest)',
+        'gpt-oss-120b',
+        'deepseek-r1-distill-llama-70b',
+        'qwen3-32b'
+      ],
+      ollama: [
+        'qwen3:30b (Recommended)',
+        'llama3.3',
+        'qwen3-coder:30b',
+        'deepseek-r1:70b',
+        'gemma4:26b'
+      ]
+    };
+
+    function updateModelSuggestions() {
+      const selected = providerSelect.value;
+      datalist.innerHTML = '';
+      const models = MODEL_RECOMMENDATIONS[selected] || [];
+      models.forEach(m => {
+        const cleanVal = m.split(' ')[0];
+        const opt = document.createElement('option');
+        opt.value = cleanVal;
+        opt.label = m;
+        datalist.appendChild(opt);
+      });
+    }
+
+    providerSelect.addEventListener('change', updateModelSuggestions);
+    updateModelSuggestions();
 
     toggleKeyBtn.addEventListener('click', () => {
       if (apiKeyInput.type === 'password') {

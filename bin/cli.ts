@@ -262,10 +262,28 @@ program
       }
 
       if (result.aiRefinement) {
-        console.log(boxen(
-          `${chalk.bold.magenta('🤖 AI Refinement')}\n\nAdjusted Score: ${chalk.bold(`${result.aiRefinement.adjustedScore}/100`)}\n\n${chalk.italic(result.aiRefinement.rationale)}`,
-          { padding: 1, borderColor: 'magenta', borderStyle: 'round' }
-        ));
+        const ai = result.aiRefinement;
+        let aiBody = `${chalk.bold.magenta('🤖 Executive AI Qualitative Audit')}\n`;
+        aiBody += `Adjusted Score: ${chalk.bold.magenta(`${ai.adjustedScore}/100`)}\n\n`;
+        aiBody += `${chalk.gray(ai.summary || ai.rationale)}\n\n`;
+        
+        if (ai.keyStrengths && ai.keyStrengths.length > 0) {
+          aiBody += `${chalk.bold.green('🟢 Key Trust Strengths:')}\n`;
+          ai.keyStrengths.forEach((s: string) => { aiBody += `  ${chalk.green('✓')} ${s}\n`; });
+          aiBody += `\n`;
+        }
+
+        if (ai.keyRisks && ai.keyRisks.length > 0) {
+          aiBody += `${chalk.bold.red('🔴 Identified Risk Factors:')}\n`;
+          ai.keyRisks.forEach((r: string) => { aiBody += `  ${chalk.red('✗')} ${r}\n`; });
+          aiBody += `\n`;
+        }
+
+        if (ai.sentimentAnalysis) {
+          aiBody += `${chalk.cyan(`Tone: ${ai.sentimentAnalysis.tone.toUpperCase()}  ·  Promotional Push: ${ai.sentimentAnalysis.promotionalPush.toUpperCase()}`)}`;
+        }
+
+        console.log(boxen(aiBody.trim(), { padding: 1, borderColor: 'magenta', borderStyle: 'round' }));
       }
 
       console.log(

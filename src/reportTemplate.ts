@@ -239,24 +239,71 @@ export const generateReportHtml = (result: any, targetUrl: string) => {
   // Build AI Refinement Box HTML
   let aiRefinementHtml = '';
   if (result.aiRefinement) {
+    const ai = result.aiRefinement;
+    const strengthsHtml = (ai.keyStrengths || []).map((s: string) => `
+      <div style="display: flex; align-items: flex-start; gap: 0.5rem; margin-bottom: 0.4rem; font-size: 0.9rem; color: #166534;">
+        <span style="color: #059669; font-weight: bold;">✓</span>
+        <span>${s}</span>
+      </div>
+    `).join('');
+
+    const risksHtml = (ai.keyRisks || []).map((r: string) => `
+      <div style="display: flex; align-items: flex-start; gap: 0.5rem; margin-bottom: 0.4rem; font-size: 0.9rem; color: #991b1b;">
+        <span style="color: #dc2626; font-weight: bold;">✗</span>
+        <span>${r}</span>
+      </div>
+    `).join('');
+
+    let sentimentBadgesHtml = '';
+    if (ai.sentimentAnalysis) {
+      sentimentBadgesHtml = `
+        <div style="display: flex; gap: 0.5rem; margin-top: 1rem; flex-wrap: wrap;">
+          <span style="background: #f3e8ff; color: #6b21a8; border: 1px solid #e9d5ff; padding: 0.25rem 0.75rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 700;">
+            Tone: ${ai.sentimentAnalysis.tone.toUpperCase()}
+          </span>
+          <span style="background: #f3e8ff; color: #6b21a8; border: 1px solid #e9d5ff; padding: 0.25rem 0.75rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 700;">
+            Promotional Push: ${ai.sentimentAnalysis.promotionalPush.toUpperCase()}
+          </span>
+        </div>
+      `;
+    }
+
     aiRefinementHtml = `
-      <div class="category-card" style="border-left: 4px solid #8b5cf6; background: #faf5ff;">
+      <div class="category-card" style="border-left: 4px solid #8b5cf6; background: #faf5ff; margin-bottom: 2rem;">
         <div class="category-header">
           <div class="category-name-group">
             <div class="category-icon-box" style="background: #f3e8ff;">
               <svg width="20" height="20" fill="none" stroke="#8b5cf6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
             </div>
             <div>
-              <h3 class="category-name" style="color: #6b21a8;">AI Score Refinement</h3>
+              <h3 class="category-name" style="color: #6b21a8;">Executive AI Qualitative Audit</h3>
             </div>
           </div>
           <div class="category-score-badge" style="color: #6b21a8; background: #f3e8ff; border: 1px solid #e9d5ff;">
-            Adjusted Score: ${result.aiRefinement.adjustedScore} / 100
+            Adjusted Score: ${ai.adjustedScore} / 100
           </div>
         </div>
-        <div class="category-description" style="color: #581c87; font-size: 0.95rem; font-style: italic; margin-bottom: 0;">
-          "${result.aiRefinement.rationale}"
+        
+        <div style="color: #4c1d95; font-size: 0.95rem; line-height: 1.5; margin-bottom: 1.25rem;">
+          ${ai.summary || ai.rationale}
         </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.25rem; background: #ffffff; padding: 1.25rem; border-radius: 0.625rem; border: 1px solid #e9d5ff;">
+          <div>
+            <div style="font-weight: 800; font-size: 0.8rem; text-transform: uppercase; color: #059669; margin-bottom: 0.5rem; letter-spacing: 0.03em;">
+              🟢 Key Trust Strengths
+            </div>
+            ${strengthsHtml || '<div style="color: #64748b; font-size: 0.85rem;">None noted.</div>'}
+          </div>
+          <div>
+            <div style="font-weight: 800; font-size: 0.8rem; text-transform: uppercase; color: #dc2626; margin-bottom: 0.5rem; letter-spacing: 0.03em;">
+              🔴 Identified Risk Factors
+            </div>
+            ${risksHtml || '<div style="color: #64748b; font-size: 0.85rem;">None identified.</div>'}
+          </div>
+        </div>
+
+        ${sentimentBadgesHtml}
       </div>
     `;
   }

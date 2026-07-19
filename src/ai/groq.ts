@@ -1,5 +1,5 @@
 import { AIProviderOptions, AIRefinement, TrustScoreResult } from '../core/types.js';
-import { AIProviderAdapter, buildSystemPrompt, clampAdjustment } from './providerAdapter.js';
+import { AIProviderAdapter, buildSystemPrompt, parseAIRefinementResponse } from './providerAdapter.js';
 
 export const groqAdapter: AIProviderAdapter = {
   async refineScore(
@@ -13,7 +13,7 @@ export const groqAdapter: AIProviderAdapter = {
     const systemPrompt = buildSystemPrompt(currentResult);
 
     const response = await client.chat.completions.create({
-      model: options.model || 'llama3-8b-8192',
+      model: options.model || 'llama-3.3-70b-versatile',
       messages: [
         { role: 'system', content: systemPrompt },
         { role: 'user', content: `Page Text Snippet:\n\n${pageTextSnippet}` },
@@ -21,18 +21,7 @@ export const groqAdapter: AIProviderAdapter = {
       response_format: { type: 'json_object' },
     });
 
-    try {
-      const content = response.choices[0]?.message?.content || '{}';
-      const parsed = JSON.parse(content);
-      return {
-        adjustedScore: currentResult.score + clampAdjustment(parsed.adjustment),
-        rationale: parsed.rationale || 'No rationale provided by AI.',
-      };
-    } catch {
-      return {
-        adjustedScore: currentResult.score,
-        rationale: 'Failed to parse AI response.',
-      };
-    }
+    const content = response.choices[0]?.message?.content || '{}';
+    return parseAIRefinementResponse(content, currentResult.score);
   },
 };
