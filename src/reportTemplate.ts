@@ -2,6 +2,10 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
+function escapeHtml(str: string): string {
+  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+}
+
 function loadTemplate(filename: string): string {
   const possiblePaths: string[] = [];
 
@@ -37,6 +41,7 @@ const SVG_ICONS = {
   structure: `<svg width="20" height="20" fill="none" stroke="#2563eb" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5m0 0v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path></svg>`,
   star: `<svg width="20" height="20" fill="none" stroke="#2563eb" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"></path></svg>`,
   link: `<svg width="20" height="20" fill="none" stroke="#2563eb" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path></svg>`,
+  image: `<svg width="20" height="20" fill="none" stroke="#2563eb" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>`,
 
   // Badge icons
   check: `<svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path></svg>`,
@@ -86,6 +91,11 @@ export const generateReportHtml = (result: any, targetUrl: string) => {
       iconSvg: SVG_ICONS.link,
       description: 'Verifies structured Organization data, business address, and social profiles.',
     },
+    imageIntelligence: {
+      name: 'Image Intelligence & Media Trust',
+      iconSvg: SVG_ICONS.image,
+      description: 'Evaluates alt text health, placeholder detection, hotlinking, and EXIF metadata.',
+    },
   };
 
   // Robust detail classifier preventing false-positives & false-negatives
@@ -100,7 +110,9 @@ export const generateReportHtml = (result: any, targetUrl: string) => {
       lower.includes('uses secure https') ||
       lower.includes('valid favicon') ||
       lower.includes('standard readability') ||
-      lower.includes('concise, standard readability')
+      lower.includes('concise, standard readability') ||
+      lower.includes('original exif') ||
+      lower.includes('(+15 points)')
     ) {
       return { type: 'PASS', label: 'PASS', badgeClass: 'badge-pass', iconSvg: SVG_ICONS.check };
     }
@@ -227,7 +239,7 @@ export const generateReportHtml = (result: any, targetUrl: string) => {
             (w: string) => `
           <div class="warning-item">
             <span>•</span>
-            <span>${w}</span>
+            <span>${escapeHtml(w)}</span>
           </div>
         `
           )
@@ -243,14 +255,14 @@ export const generateReportHtml = (result: any, targetUrl: string) => {
     const strengthsHtml = (ai.keyStrengths || []).map((s: string) => `
       <div style="display: flex; align-items: flex-start; gap: 0.5rem; margin-bottom: 0.4rem; font-size: 0.9rem; color: #166534;">
         <span style="color: #059669; font-weight: bold;">✓</span>
-        <span>${s}</span>
+        <span>${escapeHtml(s)}</span>
       </div>
     `).join('');
 
     const risksHtml = (ai.keyRisks || []).map((r: string) => `
       <div style="display: flex; align-items: flex-start; gap: 0.5rem; margin-bottom: 0.4rem; font-size: 0.9rem; color: #991b1b;">
         <span style="color: #dc2626; font-weight: bold;">✗</span>
-        <span>${r}</span>
+        <span>${escapeHtml(r)}</span>
       </div>
     `).join('');
 
@@ -285,7 +297,7 @@ export const generateReportHtml = (result: any, targetUrl: string) => {
         </div>
         
         <div style="color: #4c1d95; font-size: 0.95rem; line-height: 1.5; margin-bottom: 1.25rem;">
-          ${ai.summary || ai.rationale}
+          ${escapeHtml(ai.summary || ai.rationale)}
         </div>
 
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.25rem; background: #ffffff; padding: 1.25rem; border-radius: 0.625rem; border: 1px solid #e9d5ff;">
@@ -346,7 +358,7 @@ export const generateReportHtml = (result: any, targetUrl: string) => {
               (item: any) => `
             <div class="finding-item">
               <span class="badge ${item.badgeClass}">${item.iconSvg} ${item.label}</span>
-              <span>${item.text}</span>
+              <span>${escapeHtml(item.text)}</span>
             </div>
           `
             )
@@ -357,8 +369,10 @@ export const generateReportHtml = (result: any, targetUrl: string) => {
     })
     .join('');
 
+  const safeTargetUrl = escapeHtml(targetUrl);
+
   return reportHtml
-    .replace(/\{\{targetUrl\}\}/g, targetUrl)
+    .replace(/\{\{targetUrl\}\}/g, safeTargetUrl)
     .replace(/\{\{dateFormatted\}\}/g, dateFormatted)
     .replace(/\{\{riskLabel\}\}/g, statusTheme.riskLabel)
     .replace(/\{\{riskColor\}\}/g, statusTheme.color)

@@ -16,24 +16,26 @@ const BUCKET_LABELS: Record<string, string> = {
   structuralTrust: '🏗️ Structural Trust',
   reviewAuthenticity: '⭐ Review Authenticity',
   schemaAuthenticity: '🔗 Schema Authenticity',
+  imageIntelligence: '🖼️ Image Intelligence',
 };
 
 // Helper to draw a progress bar
-function drawBar(score: number): string {
+function drawBar(score: number = 0): string {
+  const safeScore = Math.max(0, Math.min(100, Number(score) || 0));
   const totalBars = 20;
-  const filledBars = Math.round((score / 100) * totalBars);
-  const emptyBars = totalBars - filledBars;
-  
+  const filledBars = Math.round((safeScore / 100) * totalBars);
+  const emptyBars = Math.max(0, totalBars - filledBars);
+
   let colorFn = chalk.red;
-  if (score >= 80) colorFn = chalk.green;
-  else if (score >= 50) colorFn = chalk.yellow;
+  if (safeScore >= 80) colorFn = chalk.green;
+  else if (safeScore >= 50) colorFn = chalk.yellow;
 
   const filledStr = colorFn('█'.repeat(filledBars));
   const emptyStr = chalk.gray('░'.repeat(emptyBars));
   return `[${filledStr}${emptyStr}]`;
 }
 
-function getVerdict(score: number): { text: string, color: typeof chalk.green } {
+function getVerdict(score: number): { text: string; color: typeof chalk.green } {
   if (score >= 80) return { text: '✅ This site appears highly trustworthy.', color: chalk.green };
   if (score >= 50) return { text: '⚠️ Exercise caution, some trust signals are missing or weak.', color: chalk.yellow };
   return { text: '❌ This site shows significant red flags. Proceed with extreme caution.', color: chalk.red };
@@ -41,35 +43,29 @@ function getVerdict(score: number): { text: string, color: typeof chalk.green } 
 
 function formatDetailLine(detail: string): string {
   const lower = detail.toLowerCase();
+
+  // Severe failures & penalty deductions > 20
   if (
-    lower.startsWith('no manipulative') ||
-    lower.startsWith('no mixed content') ||
-    lower.includes('valid and trusted') ||
-    lower.includes('uses secure https') ||
-    lower.includes('valid favicon') ||
-    lower.includes('standard readability') ||
-    lower.includes('concise, standard readability')
-  ) {
-    return chalk.green(`  ✓ ${detail}`);
-  }
-  if (
-    lower.includes('too little text') ||
-    lower.includes('too short') ||
-    lower.includes('insufficient text') ||
+    lower.includes('(-20 points)') ||
     lower.includes('(-25 points)') ||
     lower.includes('(-30 points)') ||
     lower.includes('(-40 points)') ||
     lower.includes('(-50 points)') ||
-    lower.includes('failed') ||
+    lower.includes('whois lookup failed') ||
+    lower.includes('failed to analyze') ||
     lower.includes('invalid') ||
     lower.includes('insecure') ||
     lower.includes('missing privacy policy and terms')
   ) {
     return chalk.red(`  ✗ ${detail}`);
   }
+
+  // Warnings / Notices / Minor Deductions
   if (
-    lower.includes('(-') ||
+    lower.includes('(-10 points)') ||
+    lower.includes('(-15 points)') ||
     lower.includes('unusually high') ||
+    lower.includes('low volume') ||
     lower.includes('low number') ||
     lower.includes('suspiciously') ||
     lower.includes('could not determine') ||
@@ -80,10 +76,13 @@ function formatDetailLine(detail: string): string {
     lower.includes('no schema') ||
     lower.includes('no organizational') ||
     lower.includes('no structured review') ||
-    lower.includes('no exif')
+    lower.includes('no exif metadata') ||
+    lower.includes('deep image analysis enabled')
   ) {
     return chalk.yellow(`  ⚠ ${detail}`);
   }
+
+  // Default Pass
   return chalk.green(`  ✓ ${detail}`);
 }
 

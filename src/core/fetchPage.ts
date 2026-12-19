@@ -23,6 +23,16 @@ export async function fetchPage(url: string, options: TrustScoreOptions = {}): P
       throw new Error(`HTTP error! status: ${response.status}`);
     }
 
+    const contentType = response.headers.get('content-type') || '';
+    if (!contentType.includes('text/html') && !contentType.includes('application/xhtml')) {
+      throw new Error(`Expected HTML content but received ${contentType}. URL may point to a non-HTML resource.`);
+    }
+
+    const contentLengthHeader = response.headers.get('content-length');
+    if (contentLengthHeader && parseInt(contentLengthHeader, 10) > 10 * 1024 * 1024) {
+      throw new Error('Response body exceeds 10MB limit. Aborting to prevent memory exhaustion.');
+    }
+
     const html = await response.text();
     const $ = cheerio.load(html);
     

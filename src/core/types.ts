@@ -16,7 +16,7 @@ export interface BucketResult {
   score: number;
   weight: number;
   details: string[];
-  dataAvailable?: boolean;
+  dataAvailable: boolean;
 }
 
 export interface AISentimentAnalysis {
@@ -36,12 +36,14 @@ export interface AIRefinement {
 export interface TrustScoreResult {
   score: number;
   confidence: 'low' | 'medium' | 'high';
+  grade?: string;
   buckets: {
     domainTrust: BucketResult;
     contentQuality: BucketResult;
     reviewAuthenticity: BucketResult;
     schemaAuthenticity: BucketResult;
     structuralTrust: BucketResult;
+    imageIntelligence: BucketResult;
   };
   aiRefinement?: AIRefinement;
   warnings: string[];

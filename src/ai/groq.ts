@@ -12,16 +12,20 @@ export const groqAdapter: AIProviderAdapter = {
 
     const systemPrompt = buildSystemPrompt(currentResult);
 
-    const response = await client.chat.completions.create({
-      model: options.model || 'llama-3.3-70b-versatile',
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: `Page Text Snippet:\n\n${pageTextSnippet}` },
-      ],
-      response_format: { type: 'json_object' },
-    });
+    try {
+      const response = await client.chat.completions.create({
+        model: options.model || 'llama-3.3-70b-versatile',
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: `Page Text Snippet:\n\n${pageTextSnippet}` },
+        ],
+        response_format: { type: 'json_object' },
+      });
 
-    const content = response.choices[0]?.message?.content || '{}';
-    return parseAIRefinementResponse(content, currentResult.score);
+      const content = response.choices[0]?.message?.content || '{}';
+      return parseAIRefinementResponse(content, currentResult.score);
+    } catch (error: any) {
+      throw new Error(`Groq API call failed: ${error.message}`, { cause: error });
+    }
   },
 };

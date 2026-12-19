@@ -13,13 +13,13 @@ const PLACEHOLDERS = [
 
 export async function analyzeImages(fetchResult: FetchResult, options?: TrustScoreOptions): Promise<BucketResult> {
   let score = 100;
-  const weight = 0; // Not assigning a weight yet, will merge with structure
+  const weight = 20;
   const details: string[] = [];
   const { $, url } = fetchResult;
 
   const images = $('img');
   if (images.length === 0) {
-    return { score: 100, weight: 0, details: ['No images found.'], dataAvailable: false };
+    return { score: 0, weight: 0, details: ['No images found on page.'], dataAvailable: false };
   }
 
   const mainHostname = new URL(url).hostname;
@@ -34,15 +34,18 @@ export async function analyzeImages(fetchResult: FetchResult, options?: TrustSco
 
   images.each((_, el) => {
     const src = $(el).attr('src') || '';
-    const alt = $(el).attr('alt') || '';
+    const altAttr = $(el).attr('alt');
 
     // Alt Check
-    if (!alt || alt.trim() === '') {
+    if (altAttr === undefined) {
+      // Missing alt attribute entirely — this is the real problem
       missingAlt++;
-    } else {
-      const words = alt.split(' ');
+    } else if (altAttr.trim() !== '') {
+      // Has meaningful alt text — check for stuffing
+      const words = altAttr.trim().split(/\s+/);
       if (words.length > 30) stuffedAlt++;
     }
+    // alt="" is intentional for decorative images and is NOT penalized
 
     if (!src) return;
 
@@ -109,31 +112,41 @@ export async function analyzeImages(fetchResult: FetchResult, options?: TrustSco
   // EXIF Fetching
   if (options?.deepImages && imageUrlsToFetch.length > 0) {
     details.push('Deep Image Analysis enabled: checking EXIF data...');
-    let exifFound = 0;
-    
-    for (const imgUrl of imageUrlsToFetch) {
+    const fetchPromises = imageUrlsToFetch.map(async (imgUrl) => {
       try {
-        const res = await fetch(imgUrl, { signal: AbortSignal.timeout(3000) });
-        if (!res.ok) continue;
+        const res = await fetch(imgUrl, { signal: AbortSignal.timeout(2500) });
+        if (!res.ok) return false;
+        const contentLength = parseInt(res.headers.get('content-length') || '0', 10);
+        if (contentLength > 10 * 1024 * 1024) return false; // Skip images > 10MB
         const buffer = await res.arrayBuffer();
+        if (buffer.byteLength > 10 * 1024 * 1024) return false; // Double check
         const exif = await exifr.parse(buffer);
-        if (exif && Object.keys(exif).length > 0) {
-          exifFound++;
-        }
+        return Boolean(exif && Object.keys(exif).length > 0);
       } catch {
-        // ignore fetch or parse errors
+        return false;
       }
+    });
+
+    const results = await Promise.allSettled(fetchPromises);
+    let exifFound = 0;
+    for (const r of results) {
+      if (r.status === 'fulfilled' && r.value) exifFound++;
     }
 
     if (exifFound > 0) {
-      score += 15; // Positive trust signal
-      details.push(`Found original EXIF metadata in ${exifFound} images (+15 points).`);
+      const exifBonus = Math.min(15, Math.round((exifFound / imageUrlsToFetch.length) * 15));
+      score += exifBonus;
+      details.push(`Found original EXIF metadata in ${exifFound}/${imageUrlsToFetch.length} sampled images (+${exifBonus} points).`);
     } else {
       details.push(`No EXIF metadata found in sampled images.`);
     }
   }
 
   score = Math.max(0, Math.min(100, score));
+
+  if (details.length === 0) {
+    details.push('All images have valid alt text and are hosted on trusted domains/CDNs.');
+  }
 
   return {
     score,

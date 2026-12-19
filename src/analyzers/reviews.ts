@@ -261,6 +261,17 @@ export function analyzeReviews(fetchResult: FetchResult): BucketResult {
   extractMicrodataReviews(fetchResult, meta);
   extractDomFallbackReviews(fetchResult, meta);
 
+  // If only third-party widgets detected but no actual review data extracted
+  if (!meta.reviewDataFound && hasThirdPartyVerification) {
+    const platformNames = widgets.map((w) => w.name).join(', ');
+    return {
+      score: 70,
+      weight,
+      details: [`Verified third-party review platform detected (${platformNames}), but no extractable review data found on page.`],
+      dataAvailable: true,
+    };
+  }
+
   // If no review schema, DOM reviews, or third-party review widgets found
   if (!meta.reviewDataFound && !hasThirdPartyVerification) {
     return {

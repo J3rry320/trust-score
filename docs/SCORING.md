@@ -1,15 +1,16 @@
 # Scoring Methodology
 
-The final 0-100 score is a weighted average of up to five buckets. The system uses an **intelligent adaptive scorer** to dynamically assign weights based on the specific type of webpage being analyzed.
+The final 0-100 score is a weighted average of six dedicated buckets. The system uses an **intelligent adaptive scorer** to dynamically assign weights based on the specific type of webpage being analyzed.
 
 ## Adaptive Weights
-- **Domain Trust**: Base 25% (scales up if schema/reviews are missing)
-- **Content Quality**: Base 25% (scales up if schema/reviews are missing)
-- **Technical & Structural Trust**: Base 25% (scales up if schema/reviews are missing)
-- **Review Authenticity**: Up to 25% if aggregate review/rating schema is present.
+- **Domain Trust**: 20-25%
+- **Content Quality**: 20-25%
+- **Technical & Structural Trust**: 20-25%
+- **Image Intelligence**: 14-25%
+- **Review Authenticity**: Up to 20% if aggregate review/rating schema is present.
 - **Schema Authenticity**: Up to 15% if general organizational schema is present.
 
-If both Review and Schema Authenticity data are present, weights adjust dynamically (e.g., 15% Review, 10% Schema) to provide a balanced analysis.
+If both Review and Schema Authenticity data are present, weights adjust dynamically to provide a balanced analysis across all 6 buckets.
 
 ## Buckets
 
@@ -59,12 +60,13 @@ If both Review and Schema Authenticity data are present, weights adjust dynamica
 - **Legal Pages**: Missing Privacy and Terms loses 25 points.
 - **Mixed Content**: HTTP images on HTTPS loses 15 points.
 - **Favicon**: Missing favicon loses 5 points.
-- **Image Intelligence**:
-  - **Alt Text**: Penalizes for missing alt text (-10 points) or excessively long keyword stuffing (-10 points).
-  - **Placeholders**: Penalizes reliance on dummy image domains like `dummyimage.com` (-20 points).
-  - **Filenames**: Penalizes lazy, messy filenames like `screenshot` or `whatsapp` (-10 points).
-  - **Hotlinking**: Penalizes heavy reliance on external images from non-CDN/non-free hosts (-15 points).
-  - **EXIF (Deep Mode)**: With `--deep-images`, fetches images and checks for EXIF data (+15 points if found).
+
+### 6. Image Intelligence & Media Trust (Reported via `--deep-images`)
+- **Alt Text Health**: Penalizes for missing alt text (> 50% missing, -10 points) or excessively long keyword stuffing (-10 points).
+- **Placeholders**: Penalizes reliance on dummy image domains like `dummyimage.com` (-20 points).
+- **Lazy Filenames**: Penalizes lazy filenames like `screenshot` or `untitled` (-10 points).
+- **Hotlinking**: Penalizes heavy reliance on external images from non-CDN/non-free hosts (-15 points).
+- **EXIF Metadata (Deep Mode)**: When `--deep-images` is enabled, fetches sampled images and verifies original EXIF camera metadata (+15 points positive trust signal if found).
 
 ## AI Refinement (Optional)
 If an AI provider is configured, it is fed a text snippet and the heuristic score. The AI can adjust the final score by a maximum of **±15 points**. This hard cap ensures the score remains grounded in the heuristics and prevents prompt-injection manipulation.

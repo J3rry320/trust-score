@@ -1,27 +1,56 @@
-import express from 'express';
+import express, { Express, Request, Response, NextFunction } from 'express';
+
+function escapeHtml(str: string): string {
+  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+}
 import { analyze } from './index.js';
 import { landingPageTemplate, generateReportHtml, generateSettingsPageHtml } from './reportTemplate.js';
 import { isValidUrl } from './utils/urlValidator.js';
 import { loadConfig, saveConfig } from './utils/config.js';
 
-export function startServer(port: number = 3000) {
+export function createApp(): Express {
   const app = express();
   app.use(express.json());
 
-  app.get('/', (req, res) => {
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    res.header('Access-Control-Allow-Origin', '*');
+    res.header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.header('Access-Control-Allow-Headers', 'Content-Type');
+    if (req.method === 'OPTIONS') {
+      res.sendStatus(204);
+      return;
+    }
+    next();
+  });
+
+  // Restrict CORS on sensitive config endpoints
+  app.use('/api/config', (req: Request, res: Response, next: NextFunction) => {
+    res.header('Access-Control-Allow-Origin', '');
+    next();
+  });
+
+  app.get('/health', (req: Request, res: Response) => {
+    res.json({ status: 'ok', timestamp: new Date().toISOString() });
+  });
+
+  app.get('/', (req: Request, res: Response) => {
     res.send(landingPageTemplate);
   });
 
-  app.get('/settings', (req, res) => {
+  app.get('/settings', (req: Request, res: Response) => {
     const config = loadConfig();
     res.send(generateSettingsPageHtml(config));
   });
 
-  app.get('/api/config', (req, res) => {
-    res.json(loadConfig());
+  app.get('/api/config', (req: Request, res: Response) => {
+    const config = loadConfig();
+    if (config.apiKey) {
+      config.apiKey = config.apiKey.substring(0, 5) + '...' + config.apiKey.slice(-4);
+    }
+    res.json(config);
   });
 
-  app.post('/api/config', (req, res) => {
+  app.post('/api/config', (req: Request, res: Response) => {
     try {
       saveConfig(req.body);
       res.json({ success: true });
@@ -30,8 +59,7 @@ export function startServer(port: number = 3000) {
     }
   });
 
-  // JSON endpoint for potential AJAX integration
-  app.get('/api/analyze', async (req, res) => {
+  app.get('/api/analyze', async (req: Request, res: Response) => {
     const url = req.query.url as string;
     
     if (!url || !isValidUrl(url)) {
@@ -40,12 +68,7 @@ export function startServer(port: number = 3000) {
     }
 
     try {
-      let targetUrl = url.trim();
-      if (!/^https?:\/\//i.test(targetUrl)) {
-        targetUrl = `https://${targetUrl}`;
-      }
-
-      const result = await analyze(targetUrl);
+      const result = await analyze(url.trim());
       res.json(result);
     } catch (error: any) {
       console.error(error);
@@ -53,7 +76,7 @@ export function startServer(port: number = 3000) {
     }
   });
 
-  app.get('/report', async (req, res) => {
+  app.get('/report', async (req: Request, res: Response) => {
     const url = req.query.url as string;
     
     if (!url || !isValidUrl(url)) {
@@ -74,7 +97,7 @@ export function startServer(port: number = 3000) {
         <body>
           <div class="card">
             <h2>Invalid Website URL</h2>
-            <p>The provided URL "${url || ''}" is invalid. Please enter a legitimate domain (e.g. <code>example.com</code>).</p>
+            <p>The provided URL "${escapeHtml(url || '')}" is invalid. Please enter a legitimate domain (e.g. <code>example.com</code>).</p>
             <a href="/">← Go Back & Try Again</a>
           </div>
         </body>
@@ -84,11 +107,7 @@ export function startServer(port: number = 3000) {
     }
 
     try {
-      let targetUrl = url.trim();
-      if (!/^https?:\/\//i.test(targetUrl)) {
-        targetUrl = `https://${targetUrl}`;
-      }
-
+      const targetUrl = url.trim();
       const result = await analyze(targetUrl);
       const html = generateReportHtml(result, targetUrl);
       
@@ -99,7 +118,20 @@ export function startServer(port: number = 3000) {
     }
   });
 
-  app.listen(port, () => {
+  return app;
+}
+
+export function startServer(port: number = 3000) {
+  const app = createApp();
+  const server = app.listen(port, () => {
     console.log(`\n🚀 Web Dashboard running at http://localhost:${port}\n`);
+  });
+  server.on('error', (err: NodeJS.ErrnoException) => {
+    if (err.code === 'EADDRINUSE') {
+      console.error(`\n❌ Port ${port} is already in use. Try a different port with -p <port>.\n`);
+    } else {
+      console.error(`\n❌ Server error: ${err.message}\n`);
+    }
+    process.exit(1);
   });
 }

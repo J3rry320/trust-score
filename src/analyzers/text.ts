@@ -91,7 +91,9 @@ export function analyzeText(fetchResult: FetchResult): BucketResult {
     const fleschKincaidGrade = Math.round(readability.fleschKincaidGrade(text) * 10) / 10;
     const readingEase = Math.round(readability.fleschReadingEase(text) * 10) / 10;
 
-    if (!isShortText) {
+    if (isNaN(fleschKincaidGrade) || isNaN(readingEase)) {
+      details.push('Readability metrics could not be computed (text may be too short or unconventional).');
+    } else if (!isShortText) {
       if (fleschKincaidGrade < 3 || readingEase > 95) {
         score -= 10;
         details.push(
@@ -184,7 +186,7 @@ export function analyzeText(fetchResult: FetchResult): BucketResult {
   // 7. NLP Linguistic Checks (Adjective density)
   const adjectivesCount = doc.adjectives().length;
   const nounsCount = doc.nouns().length;
-  const adjectiveDensity = nounsCount > 0 ? adjectivesCount / nounsCount : 0;
+  const adjectiveDensity = nounsCount > 5 ? adjectivesCount / nounsCount : 0;
 
   if (adjectiveDensity > 0.8) {
     score -= 10;

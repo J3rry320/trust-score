@@ -8,10 +8,9 @@ export function analyzeStructure(fetchResult: FetchResult): BucketResult {
 
   // 1. Contact Information
   const hasEmail = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/.test(html);
-  const hasPhone = /(?:\+?(\d{1,3}))?[-. (]*(\d{3})[-. )]*(\d{3})[-. ]*(\d{4})(?: *x(\d+))?/.test(
-    html
-  ); // basic US/intl match
-  const hasContactLink = $('a[href*="contact"], a:contains("Contact")').length > 0;
+  const hasPhone = /(?:tel:|phone|call)[:\s]*[+]?[\d\s().-]{7,}|(?:\+\d{1,3})[\s.-]?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/.test(html);
+  const hasContactLink = $('a[href*="contact" i], a[href*="Contact"]').length > 0 || 
+    $('a').filter((_, el) => /contact/i.test($(el).text())).length > 0;
 
   if (hasEmail || hasPhone || hasContactLink) {
     details.push('Found contact information (email, phone, or contact link).');
@@ -21,8 +20,10 @@ export function analyzeStructure(fetchResult: FetchResult): BucketResult {
   }
 
   // 2. Legal Pages
-  const hasPrivacy = $('a[href*="privacy"], a:contains("Privacy")').length > 0;
-  const hasTerms = $('a[href*="terms"], a:contains("Terms")').length > 0;
+  const hasPrivacy = $('a[href*="privacy"]').length > 0 || 
+    $('a').filter((_, el) => /privacy/i.test($(el).text())).length > 0;
+  const hasTerms = $('a[href*="terms"]').length > 0 || 
+    $('a').filter((_, el) => /terms/i.test($(el).text())).length > 0;
 
   if (hasPrivacy && hasTerms) {
     details.push('Found Privacy Policy and Terms of Service links.');

@@ -296,6 +296,38 @@
       }
     }
     
+    function resetPageState() {
+      form.style.display = 'block';
+      const loadingContainer = document.getElementById('loadingContainer');
+      if (loadingContainer) loadingContainer.style.display = 'none';
+      
+      const spinner = '<div class="spinner"></div>';
+      const s1 = document.getElementById('step1');
+      const s2 = document.getElementById('step2');
+      const s3 = document.getElementById('step3');
+      
+      if (s1) {
+        s1.className = 'step active';
+        const icon1 = s1.querySelector('.step-icon');
+        if (icon1) icon1.innerHTML = spinner;
+      }
+      if (s2) {
+        s2.className = 'step';
+        const icon2 = s2.querySelector('.step-icon');
+        if (icon2) icon2.innerHTML = '';
+      }
+      if (s3) {
+        s3.className = 'step';
+        const icon3 = s3.querySelector('.step-icon');
+        if (icon3) icon3.innerHTML = '';
+      }
+    }
+
+    // Reset page state on initial load, refresh, and back-forward navigation (BFCache)
+    window.addEventListener('pageshow', () => {
+      resetPageState();
+    });
+
     input.addEventListener('input', () => {
       const val = input.value.trim();
       if (val && !checkValidUrl(val)) {

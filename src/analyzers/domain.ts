@@ -43,13 +43,21 @@ export async function analyzeDomain(url: string): Promise<BucketResult> {
     // Subdomain Depth
     // A standard domain like example.com has 2 parts. www.example.com has 3 parts.
     // If there are more than 3 parts, penalize for deep subdomains.
-    if (parts.length > 3) {
-      score -= 10 * (parts.length - 3);
-      details.push(`Deep subdomain structure detected (-${10 * (parts.length - 3)} points).`);
+    const TWO_LEVEL_CCTLDS = ['.co.uk', '.com.au', '.co.in', '.co.jp', '.co.nz', '.com.br', '.com.sg', '.org.uk', '.net.au', '.ac.uk', '.gov.uk', '.co.za'];
+    const domainStr = '.' + parts.slice(-2).join('.');
+    const hasTwoLevelCcTLD = TWO_LEVEL_CCTLDS.includes(domainStr.toLowerCase());
+    const effectiveDepth = hasTwoLevelCcTLD ? parts.length - 1 : parts.length;
+    
+    if (effectiveDepth > 3) {
+      const excess = effectiveDepth - 3;
+      score -= 10 * excess;
+      details.push(`Deep subdomain structure detected (-${10 * excess} points).`);
     }
 
     // Domain length
-    const mainDomain = parts.length >= 2 ? parts[parts.length - 2] : parts[0];
+    const mainDomain = hasTwoLevelCcTLD
+      ? (parts.length >= 3 ? parts[parts.length - 3] : parts[0])
+      : (parts.length >= 2 ? parts[parts.length - 2] : parts[0]);
     if (mainDomain.length > 30) {
       score -= 20;
       details.push(`Unusually long domain name (${mainDomain.length} chars) (-20 points).`);
@@ -93,7 +101,11 @@ export async function analyzeDomain(url: string): Promise<BucketResult> {
               }
             );
             socket.on('error', () => resolve({ valid: false }));
-            socket.setTimeout(5000, () => {
+            socket.on('timeout', () => {
+              resolve({ valid: false });
+              socket.destroy();
+            });
+            socket.setTimeout(3000, () => {
               resolve({ valid: false });
               socket.destroy();
             });
@@ -108,15 +120,19 @@ export async function analyzeDomain(url: string): Promise<BucketResult> {
 
             // Expiry Check
             const validTo = new Date(cert.valid_to);
-            const daysToExpiry = (validTo.getTime() - Date.now()) / (1000 * 60 * 60 * 24);
+            if (!isNaN(validTo.getTime())) {
+              const daysToExpiry = (validTo.getTime() - Date.now()) / (1000 * 60 * 60 * 24);
 
-            if (daysToExpiry < 7) {
-              score -= 15;
-              details.push(
-                `TLS certificate is expiring very soon (in ${Math.floor(daysToExpiry)} days) (-15 points).`
-              );
-            } else if (daysToExpiry > 300) {
-              details.push(`TLS certificate is registered for a long duration.`);
+              if (daysToExpiry < 7) {
+                score -= 15;
+                details.push(
+                  `TLS certificate is expiring very soon (in ${Math.floor(daysToExpiry)} days) (-15 points).`
+                );
+              } else if (daysToExpiry > 300) {
+                details.push(`TLS certificate is registered for a long duration.`);
+              }
+            } else {
+              details.push('Could not determine TLS certificate expiry date.');
             }
 
             // Issuer Check
@@ -142,8 +158,13 @@ export async function analyzeDomain(url: string): Promise<BucketResult> {
 
     // 3. WHOIS Age and Expiry Check
     try {
+      const whoisPromise = whois(domain);
+      const timeoutPromise = new Promise((_, reject) =>
+        setTimeout(() => reject(new Error('WHOIS lookup timed out (3s)')), 3000)
+      );
+
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const whoisData: any = await whois(domain);
+      const whoisData: any = await Promise.race([whoisPromise, timeoutPromise]);
 
       const creationDateStr = whoisData?.creationDate || whoisData?.CreationDate;
       if (creationDateStr) {
@@ -162,8 +183,7 @@ export async function analyzeDomain(url: string): Promise<BucketResult> {
           details.push(`Domain is well-established (${Math.floor(ageInDays)} days old).`);
         }
       } else {
-        details.push('Could not determine domain creation date from WHOIS.');
-        score -= 10;
+        details.push('Could not determine domain creation date from WHOIS. Age excluded from scoring.');
       }
 
       // Expiry Check
@@ -185,8 +205,8 @@ export async function analyzeDomain(url: string): Promise<BucketResult> {
       }
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (error: any) {
-      details.push(`WHOIS lookup failed: ${error.message || 'Unknown error'}`);
-      score -= 10;
+      details.push(`WHOIS lookup unavailable: ${error.message || 'Unknown error'}. Domain age excluded from scoring.`);
+      // No penalty — age data is simply excluded
     }
 
     // Normalize score

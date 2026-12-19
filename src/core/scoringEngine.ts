@@ -1,4 +1,11 @@
-import { BucketResult, TrustScoreResult } from './types';
+import { BucketResult, TrustScoreResult } from './types.js';
+
+const sanitizeScore = (score: number): number => {
+  if (score === undefined || score === null || isNaN(score)) {
+    return 0;
+  }
+  return Math.max(0, Math.min(100, score));
+};
 
 export function calculateFinalScore(
   domainBucket: BucketResult,
@@ -10,56 +17,82 @@ export function calculateFinalScore(
 ): Pick<TrustScoreResult, 'score' | 'confidence' | 'buckets'> {
   let score = 0;
 
-  let wDomain = 0.25;
-  let wText = 0.25;
-  let wStructure = 0.25;
-  let wReview = 0;
-  let wSchema = 0;
+  let wDomain: number;
+  let wText: number;
+  let wStructure: number;
+  let wImages: number;
+  let wReview: number;
+  let wSchema: number;
 
-  // Intelligent adaptive weighting
-  if (reviewBucket.dataAvailable && schemaBucket.dataAvailable) {
-    // Both present: reviews are usually more indicative of trust on e-commerce/product pages,
-    // but general schema also helps.
+  // Intelligent adaptive weighting with 6 buckets
+  // Base weights when all optional buckets (review, schema, images) are available
+  const hasReview = reviewBucket.dataAvailable;
+  const hasSchema = schemaBucket.dataAvailable;
+  const hasImages = imagesBucket.dataAvailable;
+
+  if (hasReview && hasSchema) {
+    wDomain = 0.18;
+    wText = 0.18;
+    wStructure = 0.14;
+    wImages = 0.20;
     wReview = 0.15;
-    wSchema = 0.1;
-  } else if (reviewBucket.dataAvailable) {
-    // Only reviews present
-    wReview = 0.25;
-  } else if (schemaBucket.dataAvailable) {
-    // No reviews, but valid organizational/local business schema found (e.g., corporate sites)
-    // We allocate 15% to schema, and distribute the remaining 10% equally.
     wSchema = 0.15;
-    wDomain += 0.1 / 3;
-    wText += 0.1 / 3;
-    wStructure += 0.1 / 3;
+  } else if (hasReview) {
+    wDomain = 0.20;
+    wText = 0.20;
+    wStructure = 0.16;
+    wImages = 0.22;
+    wReview = 0.22;
+    wSchema = 0;
+  } else if (hasSchema) {
+    wDomain = 0.20;
+    wText = 0.20;
+    wStructure = 0.16;
+    wImages = 0.22;
+    wReview = 0;
+    wSchema = 0.22;
   } else {
-    // Neither present
-    wDomain += 0.25 / 3;
-    wText += 0.25 / 3;
-    wStructure += 0.25 / 3;
+    wDomain = 0.22;
+    wText = 0.22;
+    wStructure = 0.18;
+    wImages = 0.38;
+    wReview = 0;
+    wSchema = 0;
+  }
+
+  // Redistribute image weight when images bucket is unavailable
+  if (!hasImages && wImages > 0) {
+    const activeWeight = wDomain + wText + wStructure + wReview + wSchema;
+    if (activeWeight > 0) {
+      const scale = (activeWeight + wImages) / activeWeight;
+      wDomain *= scale;
+      wText *= scale;
+      wStructure *= scale;
+      wReview *= scale;
+      wSchema *= scale;
+    }
+    wImages = 0;
   }
 
   // Update weights in the buckets for reporting
   domainBucket.weight = Math.round(wDomain * 100);
   textBucket.weight = Math.round(wText * 100);
   structureBucket.weight = Math.round(wStructure * 100);
+  imagesBucket.weight = Math.round(wImages * 100);
   reviewBucket.weight = Math.round(wReview * 100);
   schemaBucket.weight = Math.round(wSchema * 100);
 
-  // Merge images bucket into structure for simplicity if we had anything
-  if (imagesBucket.dataAvailable) {
-    structureBucket.score = structureBucket.score * 0.8 + imagesBucket.score * 0.2;
-    structureBucket.details.push(...imagesBucket.details);
+  score += sanitizeScore(domainBucket.score) * wDomain;
+  score += sanitizeScore(textBucket.score) * wText;
+  score += sanitizeScore(structureBucket.score) * wStructure;
+  if (hasImages) {
+    score += sanitizeScore(imagesBucket.score) * wImages;
   }
-
-  score += domainBucket.score * wDomain;
-  score += textBucket.score * wText;
-  score += structureBucket.score * wStructure;
-  if (reviewBucket.dataAvailable) {
-    score += reviewBucket.score * wReview;
+  if (hasReview) {
+    score += sanitizeScore(reviewBucket.score) * wReview;
   }
-  if (schemaBucket.dataAvailable) {
-    score += schemaBucket.score * wSchema;
+  if (hasSchema) {
+    score += sanitizeScore(schemaBucket.score) * wSchema;
   }
 
   // Determine confidence
@@ -68,14 +101,14 @@ export function calculateFinalScore(
     domainBucket,
     textBucket,
     structureBucket,
+    imagesBucket,
     reviewBucket,
     schemaBucket,
   ].filter((b) => !b.dataAvailable).length;
 
-  // We have 5 buckets now, so thresholds might adjust slightly
   if (missingDataPoints >= 3) {
     confidence = 'low';
-  } else if (missingDataPoints === 2) {
+  } else if (missingDataPoints >= 2) {
     confidence = 'medium';
   } else {
     confidence = 'high';
@@ -90,6 +123,23 @@ export function calculateFinalScore(
       structuralTrust: structureBucket,
       reviewAuthenticity: reviewBucket,
       schemaAuthenticity: schemaBucket,
+      imageIntelligence: imagesBucket,
     },
   };
+}
+
+export function getGrade(score: number): string {
+  if (score >= 97) return 'A+';
+  if (score >= 93) return 'A';
+  if (score >= 90) return 'A-';
+  if (score >= 87) return 'B+';
+  if (score >= 83) return 'B';
+  if (score >= 80) return 'B-';
+  if (score >= 77) return 'C+';
+  if (score >= 73) return 'C';
+  if (score >= 70) return 'C-';
+  if (score >= 67) return 'D+';
+  if (score >= 63) return 'D';
+  if (score >= 60) return 'D-';
+  return 'F';
 }
